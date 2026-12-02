@@ -1,0 +1,9 @@
+services:
+  ytcal:
+    build: .
+    container_name: ytcal
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"  # phone webhook; the Cloudflare Tunnel points here
+    volumes:
+      - ./data:/data

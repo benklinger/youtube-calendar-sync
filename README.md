@@ -1,0 +1,110 @@
+# YouTube → Google Calendar
+
+Every YouTube video you watch on your Apple TVs or in the SmartTube app on your iPhone
+becomes an event in a "YouTube" calendar.
+
+- Event time = when you started, length = how long it actually played (pauses and ads not counted).
+- Event notes = the video URL, channel and watch time.
+- Skips videos watched under 1 minute and videos in the Music category.
+- Rewatching the same video within 30 minutes extends the same event.
+
+How it works: the listener pairs with the YouTube app on the TV like a phone remote
+(the "Lounge" API, same as iSponsorBlockTV) and receives play/pause/video events.
+
+## Setup (one time)
+
+1. Set up the Python environment:
+
+   ```bash
+   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+   ```
+
+2. Create a Google service account (a robot account that writes to your calendar):
+   1. Open https://console.cloud.google.com/ and pick your project.
+   2. Enable the **Google Calendar API**:
+      https://console.cloud.google.com/apis/library/calendar-json.googleapis.com
+   3. Open https://console.cloud.google.com/iam-admin/serviceaccounts/create,
+      name it `ytcal`, click **Create and continue**, then **Done** (no roles needed).
+   4. Click the new service account → **Keys** → **Add key** → **Create new key** → JSON.
+      Save the file as `data/google_service_account.json`.
+
+3. Create the calendar and share it with the service account:
+   1. In Google Calendar (web), **Other calendars → + → Create new calendar**, name it `YouTube`.
+   2. Open its settings → **Share with specific people** → add the service account email
+      (`client_email` in the JSON) with **Make changes to events**.
+   3. Copy the **Calendar ID** from **Integrate calendar**, then:
+
+      ```bash
+      .venv/bin/python -m ytcal set-calendar <calendar id>
+      ```
+
+   (Alternative: OAuth with `google-auth` and `data/google_client_secret.json`. Only use it if
+   the OAuth app is published; in "Testing" mode Google expires the sign-in after 7 days.)
+
+4. Pair each Apple TV: in the YouTube app open **Settings → Link with TV code**, then:
+
+   ```bash
+   .venv/bin/python -m ytcal pair 123456789012 --name "Living room"
+   ```
+
+   Repeat for each TV with its own code and name. The name shows in the event notes.
+   List paired TVs with `.venv/bin/python -m ytcal tvs`. Pairing again replaces that TV's entry.
+   Works side by side with iSponsorBlockTV.
+
+## iPhone (optional)
+
+The official YouTube app on the iPhone gives no events. Use the fork of SmartTubeIOS
+(https://github.com/benklinger/SmartTubeIOS, branch `ytcal`) to watch on the phone. The fork
+sends the watch time of each video to the webhook of this service (`POST /phone`, port 8787).
+
+```mermaid
+flowchart LR
+    APP[SmartTube fork<br/>on the iPhone] -->|HTTPS, token| CF[Cloudflare Tunnel<br/>ytcal.example.com]
+    CF --> WH[Webhook in ytcal<br/>port 8787]
+    WH --> RULES[Same rules as the TVs]
+    RULES --> CAL[Google Calendar]
+```
+
+1. Print the token of the webhook (made on the first run, kept in `data/phone_token`):
+
+   ```bash
+   docker exec ytcal python -m ytcal phone-token
+   ```
+
+2. In the app open **Settings → Calendar sync** and set:
+   - **Webhook URL**: `https://ytcal.example.com/phone`
+   - **Token**: the token from step 1
+   - **Device name**: the name for the event notes (default `iPhone`)
+3. Tap **Test connection**. It shows `OK` and the time.
+
+Notes:
+
+- The app sends a report about every 30 s while a video plays. Reports are cumulative, so a
+  lost report does no harm. The app keeps unsent reports and sends them when the network is back.
+- An event is written about 3 minutes after the video stops, or when the next video starts.
+- Nothing is sent in Incognito or when watch history is off in the app.
+- The tunnel route is in `~/.cloudflared/config.docker.yml` (container `cloudflared`).
+  Only the path `/phone` is public.
+
+## Run
+
+Locally (to try it):
+
+```bash
+.venv/bin/python -m ytcal run
+```
+
+Always on, in Docker on the Mac mini:
+
+```bash
+docker compose up -d --build
+docker compose logs -f
+```
+
+All state lives in `data/` (Google key, TV pairings in `tvs.json`, phone token, calendar ID, recent sessions).
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest -q
+```
