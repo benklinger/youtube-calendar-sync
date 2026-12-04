@@ -1,7 +1,7 @@
 # YouTube → Google Calendar
 
-Every YouTube video you watch on your Apple TVs or in the SmartTube app on your iPhone
-becomes an event in a "YouTube" calendar.
+Every YouTube video you watch on your Apple TVs, in the SmartTube app on your iPhone or in Chrome on
+your computer becomes an event in a "YouTube" calendar.
 
 - Event time = when you started, length = how long it actually played (pauses and ads not counted).
 - Event notes = the video URL, channel and watch time.
@@ -85,6 +85,29 @@ Notes:
 - Nothing is sent in Incognito or when watch history is off in the app.
 - The tunnel route is in `~/.cloudflared/config.docker.yml` (container `cloudflared`).
   Only the path `/phone` is public.
+
+## Computer (Chrome extension, optional)
+
+The extension in `chrome-extension/` sends the watch time of YouTube videos in Chrome to the
+same webhook as the iPhone app. It uses the same token and the same rules.
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and select the `chrome-extension` folder of this repository.
+3. Click the extension icon (pin it from the puzzle menu) and set:
+   - **Webhook URL**: `https://ytcal.example.com/phone`
+   - **Token**: the token from `docker exec ytcal python -m ytcal phone-token`
+   - **Device name**: the name for the event notes (default `Chrome`)
+4. Click **Test connection** and allow access to the server. It shows `Last OK` and the time.
+
+Notes:
+
+- It counts only the main player and Shorts on youtube.com (also embedded players), not the muted
+  previews on the home page. Ads, pauses and seeks are not counted. At 2x speed it counts real time.
+- It sends a report about every 30 s and when the video pauses, ends or the tab closes.
+  Unsent reports are kept and sent again every minute.
+- Nothing is sent from Incognito windows.
+- After a `git pull`, click the reload icon of the extension in `chrome://extensions`.
+- Tests: `node --test chrome-extension/session.test.js`
 
 ## Run
 

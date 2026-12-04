@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "ytcal – YouTube to Calendar",
+  "version": "1.0.0",
+  "description": "Reports the watch time of YouTube videos to your own ytcal server, which writes them to Google Calendar.",
+  "permissions": ["storage", "alarms"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://www.youtube-nocookie.com/embed/*"],
+      "js": ["session.js", "content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "ytcal", "default_popup": "options.html" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "incognito": "not_allowed"
+}
