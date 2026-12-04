@@ -59,11 +59,22 @@ sends the watch time of each video to the webhook of this service (`POST /phone`
 
 ```mermaid
 flowchart LR
-    APP[SmartTube fork<br/>on the iPhone] -->|HTTPS, token| CF[Cloudflare Tunnel<br/>ytcal.example.com]
+    APP[SmartTube fork<br/>on the iPhone] -->|HTTPS, token| CF[Cloudflare Tunnel<br/>your hostname]
     CF --> WH[Webhook in ytcal<br/>port 8787]
     WH --> RULES[Same rules as the TVs]
     RULES --> CAL[Google Calendar]
 ```
+
+The phone and the computer must reach the webhook over HTTPS from anywhere. One way is a
+Cloudflare Tunnel (free, no open port on your router):
+
+1. Add a domain to Cloudflare, then create a tunnel and a public hostname, for example
+   `ytcal.example.com` → `http://<ytcal host>:8787`, with your own domain.
+2. Make only the path `/phone` public (the webhook has no other paths, but this keeps it small).
+
+Any other HTTPS reverse proxy (Tailscale Funnel, Caddy, nginx) works the same way.
+
+Then:
 
 1. Print the token of the webhook (made on the first run, kept in `data/phone_token`):
 
@@ -72,7 +83,7 @@ flowchart LR
    ```
 
 2. In the app open **Settings → Calendar sync** and set:
-   - **Webhook URL**: `https://ytcal.example.com/phone`
+   - **Webhook URL**: `https://<your hostname>/phone`
    - **Token**: the token from step 1
    - **Device name**: the name for the event notes (default `iPhone`)
 3. Tap **Test connection**. It shows `OK` and the time.
@@ -83,8 +94,7 @@ Notes:
   lost report does no harm. The app keeps unsent reports and sends them when the network is back.
 - An event is written about 3 minutes after the video stops, or when the next video starts.
 - Nothing is sent in Incognito or when watch history is off in the app.
-- The tunnel route is in `~/.cloudflared/config.docker.yml` (container `cloudflared`).
-  Only the path `/phone` is public.
+- Keep the token secret. Anyone with the token can add events to your calendar.
 
 ## Computer (Chrome extension, optional)
 
@@ -94,7 +104,7 @@ same webhook as the iPhone app. It uses the same token and the same rules.
 1. Open `chrome://extensions` and turn on **Developer mode** (top right).
 2. Click **Load unpacked** and select the `chrome-extension` folder of this repository.
 3. Click the extension icon (pin it from the puzzle menu) and set:
-   - **Webhook URL**: `https://ytcal.example.com/phone`
+   - **Webhook URL**: `https://<your hostname>/phone`
    - **Token**: the token from `docker exec ytcal python -m ytcal phone-token`
    - **Device name**: the name for the event notes (default `Chrome`)
 4. Click **Test connection** and allow access to the server. It shows `Last OK` and the time.
@@ -117,7 +127,7 @@ Locally (to try it):
 .venv/bin/python -m ytcal run
 ```
 
-Always on, in Docker on the Mac mini:
+Always on, in Docker (on any computer that is always on, e.g. a Mac mini or a NAS):
 
 ```bash
 docker compose up -d --build
